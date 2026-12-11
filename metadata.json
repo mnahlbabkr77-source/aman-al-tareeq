@@ -1,0 +1,10 @@
+{
+  "name": "Road Safety - أمان الطريق",
+  "description": "نظام للإبلاغ عن مخاطر الطرق والتحذير المبكر منها باستخدام HTML5 وCSS وJavaScript",
+  "requestFramePermissions": [
+    "geolocation"
+  ],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

@@ -1,0 +1,810 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Road Safety | أمان الطريق — نظام الإبلاغ عن مخاطر الطرق</title>
+  <meta name="description" content="نظام ويب تفاعلي للإبلاغ عن مخاطر الطرق والتحذير المبكر منها عند الاقتراب من المواقع الخطرة." />
+  <meta property="og:title" content="Road Safety | أمان الطريق" />
+  <meta property="og:description" content="نظام للإبلاغ عن مخاطر الطرق والتحذير المبكر منها لتعزيز السلامة المرورية." />
+  <meta property="og:type" content="website" />
+  <meta name="twitter:card" content="summary_large_image" />
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet" />
+
+  <!-- مكتبة الخريطة الحقيقية المفتوحة المصدر (Leaflet) -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
+
+  <link rel="stylesheet" href="/css/base.css" />
+  <link rel="stylesheet" href="/css/layout.css" />
+  <link rel="stylesheet" href="/css/components.css" />
+</head>
+<body>
+  <!-- =======================================================================
+       إشعار فوري منسدل من أعلى الشاشة (بأسلوب الواتساب والرسائل الفورية)
+       ======================================================================= -->
+  <div
+    id="push-notification-toast"
+    class="push-notification-toast is-hidden"
+    role="alert"
+    aria-live="assertive"
+    data-testid="push-notification-toast"
+  >
+    <div class="toast-header">
+      <div class="toast-sender-wrap">
+        <span class="toast-alert-mark" aria-hidden="true">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path>
+            <path d="M13.73 21a2 2 0 0 1-3.46 0"></path>
+          </svg>
+        </span>
+        <strong id="toast-title" class="toast-title">أمان الطريق · إشعار عاجل</strong>
+      </div>
+      <span id="toast-time" class="toast-time">الآن</span>
+    </div>
+    <p id="toast-body" class="toast-body"></p>
+    <div class="toast-actions">
+      <button type="button" id="toast-focus-btn" class="btn btn-primary btn-sm">عرض على الخريطة</button>
+      <button type="button" id="toast-close-btn" class="btn toast-btn-ghost btn-sm">إغلاق</button>
+    </div>
+  </div>
+
+  <!-- =======================================================================
+       المطور 1 و 5: شاشة الترحيب بالصورة ثلاثية الأبعاد المموهة وتسجيل الدخول
+       ======================================================================= -->
+  <section id="welcome-screen" class="welcome-screen" aria-labelledby="welcome-heading">
+    <div class="welcome-blur-backdrop" aria-hidden="true"></div>
+    <div class="container welcome-container">
+      <div class="welcome-showcase">
+        <div class="welcome-brand-line">Road Safety · أمان الطريق</div>
+        <h1 id="welcome-heading" class="welcome-title">
+          منصة ذكية للإبلاغ عن مخاطر الطرق والتحذير المبكر للسائقين
+        </h1>
+        <p class="welcome-subtitle">
+          ساهم في حماية مستخدمي الطريق عبر الإبلاغ عن الحفر، المنعطفات الخطيرة، العوائق، وضعف الإضاءة، واحصل على إشعارات فورية وإنذار صوتي عند وجود خطر بلّغ عنه سائق قبلك.
+        </p>
+
+        <div class="welcome-media-frame">
+          <img
+            src="/src/assets/images/welcome_3d_car_1797022827876.jpg"
+            alt="صورة ثلاثية الأبعاد مموهة لسيارة حمراء تسير بأمان على الطريق"
+            class="welcome-3d-image"
+            referrerpolicy="no-referrer"
+            onerror="this.classList.add('is-broken'); this.nextElementSibling.classList.remove('is-hidden');"
+          />
+          <div class="image-fallback is-hidden">
+            <span>تصميم ثلاثي الأبعاد مموه لسيارة — أمان الطريق</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="auth-panel" aria-label="تسجيل الدخول أو إنشاء حساب">
+        <div class="auth-tabs" role="tablist" aria-label="خيارات الحساب">
+          <button
+            type="button"
+            id="auth-tab-login"
+            class="segment-btn is-active"
+            role="tab"
+            aria-selected="true"
+          >
+            تسجيل الدخول
+          </button>
+          <button
+            type="button"
+            id="auth-tab-register"
+            class="segment-btn"
+            role="tab"
+            aria-selected="false"
+          >
+            إنشاء حساب جديد
+          </button>
+        </div>
+
+        <div id="auth-feedback" class="form-feedback is-hidden" role="status" aria-live="polite"></div>
+
+        <!-- نموذج تسجيل الدخول -->
+        <form id="login-form" class="auth-form" novalidate>
+          <div class="form-group">
+            <label for="login-username" class="form-label">اسم المستخدم</label>
+            <input
+              type="text"
+              id="login-username"
+              class="form-control"
+              placeholder="مثال: driver أو traffic"
+              autocomplete="username"
+              required
+            />
+          </div>
+
+          <div class="form-group">
+            <label for="login-password" class="form-label">كلمة المرور</label>
+            <input
+              type="password"
+              id="login-password"
+              class="form-control"
+              placeholder="أدخل كلمة المرور (مثال: 1234)"
+              autocomplete="current-password"
+              required
+            />
+          </div>
+
+          <button type="submit" id="login-submit-btn" class="btn btn-primary btn-full">
+            تسجيل الدخول
+          </button>
+
+          <div class="auth-divider"><span>أو للتجربة المباشرة</span></div>
+
+          <button type="button" id="quick-demo-login-btn" class="btn btn-secondary btn-full">
+            دخول تجريبي سريع (سائق)
+          </button>
+
+          <p class="auth-demo-note">
+            حسابات جاهزة للاختبار: <span class="font-mono">driver / 1234</span> أو <span class="font-mono">traffic / 1234</span>
+          </p>
+        </form>
+
+        <!-- نموذج إنشاء حساب جديد -->
+        <form id="register-form" class="auth-form is-hidden" novalidate>
+          <div class="form-group">
+            <label for="register-name" class="form-label">الاسم الكامل</label>
+            <input
+              type="text"
+              id="register-name"
+              class="form-control"
+              placeholder="مثال: سارة محمد"
+              required
+            />
+          </div>
+
+          <div class="form-row-2">
+            <div class="form-group">
+              <label for="register-username" class="form-label">اسم المستخدم</label>
+              <input
+                type="text"
+                id="register-username"
+                class="form-control"
+                placeholder="مثال: sara"
+                required
+              />
+            </div>
+
+            <div class="form-group">
+              <label for="register-role" class="form-label">الصفة</label>
+              <select id="register-role" class="form-control" required>
+                <option value="سائق">سائق</option>
+                <option value="مواطن">مواطن</option>
+                <option value="مراقب مرور">مراقب مرور</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label for="register-password" class="form-label">كلمة المرور</label>
+            <input
+              type="password"
+              id="register-password"
+              class="form-control"
+              placeholder="4 أحرف أو أرقام على الأقل"
+              required
+            />
+          </div>
+
+          <button type="submit" id="register-submit-btn" class="btn btn-primary btn-full">
+            إنشاء الحساب والدخول
+          </button>
+        </form>
+      </div>
+    </div>
+  </section>
+
+  <!-- =======================================================================
+       واجهة التطبيق الرئيسية (تظهر بعد تسجيل الدخول)
+       ======================================================================= -->
+  <div id="app-shell" class="app-shell is-hidden">
+    <!-- القائمة الجانبية المنبثقة عند الضغط على «الرئيسية» -->
+    <div id="sidebar-backdrop" class="sidebar-backdrop is-hidden" aria-hidden="true"></div>
+    <aside
+      id="main-sidebar"
+      class="main-sidebar"
+      aria-label="القائمة الجانبية للتطبيق"
+      aria-hidden="true"
+    >
+      <div class="sidebar-header">
+        <span class="sidebar-brand">أمان الطريق · القائمة</span>
+        <button
+          type="button"
+          id="sidebar-close-btn"
+          class="btn btn-secondary btn-sm"
+          aria-label="إغلاق القائمة الجانبية"
+        >
+          إغلاق
+        </button>
+      </div>
+
+      <div class="sidebar-user-box">
+        <span class="sidebar-user-caption">الحساب النشط</span>
+        <strong id="sidebar-user-label" class="sidebar-user-name">سائق</strong>
+      </div>
+
+      <nav class="sidebar-nav" aria-label="روابط القائمة الجانبية">
+        <a href="#overview-section" class="sidebar-nav-link">نظرة عامة على النظام</a>
+        <a href="#stats-section" class="sidebar-nav-link">إحصائيات المخاطر</a>
+        <a href="#gallery-section" class="sidebar-nav-link">صور ميدانية للسلامة المرورية</a>
+        <a href="#report-section" class="sidebar-nav-link">تسجيل خطر جديد</a>
+        <a href="#map-section" class="sidebar-nav-link">الخريطة الحقيقية والتحذير</a>
+        <a href="#hazards-section" class="sidebar-nav-link">سجل المخاطر المسجلة</a>
+      </nav>
+
+      <div class="sidebar-controls">
+        <button
+          type="button"
+          id="sidebar-notifications-btn"
+          class="btn btn-secondary btn-full"
+          aria-expanded="false"
+          aria-controls="notifications-panel"
+        >
+          <span>الإشعارات</span>
+          <span id="sidebar-notif-badge" class="notif-count is-empty">0</span>
+        </button>
+        <button type="button" id="sidebar-locate-btn" class="btn btn-primary btn-full">
+          تفعيل التحذير المبكر (GPS)
+        </button>
+        <button
+          type="button"
+          id="sidebar-audio-toggle-btn"
+          class="btn btn-secondary btn-full"
+          aria-pressed="true"
+        >
+          التنبيه الصوتي: مفعّل
+        </button>
+      </div>
+
+      <div class="sidebar-footer">
+        <button type="button" id="sidebar-logout-btn" class="btn btn-danger-outline btn-full">
+          تسجيل الخروج
+        </button>
+      </div>
+    </aside>
+
+    <!-- لوحة الإشعارات -->
+    <div id="notifications-backdrop" class="sidebar-backdrop is-hidden" aria-hidden="true"></div>
+    <aside
+      id="notifications-panel"
+      class="notifications-panel"
+      aria-label="مركز الإشعارات"
+      aria-hidden="true"
+    >
+      <div class="sidebar-header">
+        <span class="sidebar-brand">الإشعارات والتنبيهات</span>
+        <button
+          type="button"
+          id="notifications-close-btn"
+          class="btn btn-secondary btn-sm"
+          aria-label="إغلاق لوحة الإشعارات"
+        >
+          إغلاق
+        </button>
+      </div>
+
+      <div class="notifications-actions-bar">
+        <button type="button" id="simulate-driver-report-btn" class="btn btn-primary btn-sm">
+          محاكاة إشعار سائق قبلك
+        </button>
+        <button type="button" id="enable-browser-notif-btn" class="btn btn-secondary btn-sm">
+          تفعيل إشعارات المتصفح
+        </button>
+        <button type="button" id="mark-all-read-btn" class="btn btn-secondary btn-sm">
+          تحديد الكل كمقروء
+        </button>
+        <button type="button" id="clear-notifications-btn" class="btn btn-text">
+          مسح الكل
+        </button>
+      </div>
+
+      <div id="notifications-list" class="notifications-list" data-testid="notifications-list"></div>
+
+      <div id="notifications-empty" class="notifications-empty">
+        لا توجد إشعارات حالياً. عند اقترابك من خطر مسجل أو عند إبلاغ سائق قبلك سينزل إشعار فوري مع صوت إنذار.
+      </div>
+    </aside>
+
+    <!-- الشريط العلوي -->
+    <header class="site-header">
+      <div class="container header-inner">
+        <div class="header-start">
+          <button
+            type="button"
+            id="sidebar-toggle-btn"
+            class="btn btn-secondary btn-sm"
+            aria-expanded="false"
+            aria-controls="main-sidebar"
+          >
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <line x1="3" y1="6" x2="21" y2="6"></line>
+              <line x1="3" y1="12" x2="21" y2="12"></line>
+              <line x1="3" y1="18" x2="21" y2="18"></line>
+            </svg>
+            <span>الرئيسية</span>
+          </button>
+          <a href="#overview-section" class="brand-wordmark">
+            أمان الطريق · Road Safety
+          </a>
+        </div>
+
+        <nav class="main-nav" aria-label="التنقل الرئيسي">
+          <a href="#stats-section" class="nav-link">الإحصائيات</a>
+          <a href="#gallery-section" class="nav-link">صور ميدانية</a>
+          <a href="#map-section" class="nav-link">الخريطة</a>
+          <a href="#hazards-section" class="nav-link">سجل المخاطر</a>
+        </nav>
+
+        <div class="header-actions">
+          <button
+            type="button"
+            id="header-notifications-btn"
+            class="btn btn-secondary btn-sm"
+            aria-expanded="false"
+            aria-controls="notifications-panel"
+          >
+            <span>الإشعارات</span>
+            <span id="header-notif-badge" class="notif-count is-empty">0</span>
+          </button>
+          <a href="#report-section" class="btn btn-primary btn-sm">إبلاغ عن خطر</a>
+          <button type="button" id="header-logout-btn" class="btn btn-secondary btn-sm">
+            تسجيل الخروج
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <main class="page-main">
+      <!-- شريط التحذير المبكر -->
+      <section
+        id="early-warning-banner"
+        class="early-warning-banner is-hidden"
+        role="alert"
+        aria-live="assertive"
+        data-testid="early-warning-banner"
+      >
+        <div class="container warning-inner">
+          <div class="warning-content">
+            <div class="warning-icon" aria-hidden="true">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path>
+                <line x1="12" y1="9" x2="12" y2="13"></line>
+                <line x1="12" y1="17" x2="12.01" y2="17"></line>
+              </svg>
+            </div>
+            <div class="warning-text">
+              <h2 id="warning-title" class="warning-title">تحذير مبكر: خطر قريب من موقعك</h2>
+              <p id="warning-details" class="warning-details"></p>
+            </div>
+          </div>
+          <button type="button" id="dismiss-warning-btn" class="btn btn-warning-outline">
+            إخفاء التنبيه
+          </button>
+        </div>
+      </section>
+
+      <!-- القسم التعريفي الرئيسي (بصورة جبلية حقيقية غير مكررة) -->
+      <section id="overview-section" class="hero-section">
+        <div class="container hero-inner">
+          <div class="hero-copy">
+            <h1 class="hero-title">نظام أمان الطريق للإبلاغ عن مخاطر الطرق والتحذير المبكر</h1>
+            <p class="hero-description">
+              منصة Road Safety (أمان الطريق) تمكّن السائقين والمشاة ورجال المرور من تسجيل الحفر، المنعطفات الخطيرة، العوائق، ضعف الإضاءة، ومناطق عبور الحيوانات على خريطة شوارع حقيقية، مع نزول إشعار فوري وإنذار صوتي عند الاقتراب من أي خطر.
+            </p>
+            <div class="hero-actions">
+              <a href="#report-section" class="btn btn-primary btn-lg">تسجيل خطر جديد</a>
+              <button type="button" id="hero-locate-btn" class="btn btn-secondary btn-lg">
+                تفعيل التحذير المبكر
+              </button>
+            </div>
+          </div>
+
+          <div class="hero-visual">
+            <img
+              src="/src/assets/images/hero_mountain_curve_1797022104683.jpg"
+              alt="طريق جبلي متعرج مزود بلوحات تحذير حمراء وبيضاء للمنعطفات الخطيرة"
+              class="hero-3d-card-img"
+              referrerpolicy="no-referrer"
+              onerror="this.classList.add('is-broken'); this.nextElementSibling.classList.remove('is-hidden');"
+            />
+            <div class="image-fallback is-hidden">
+              <span>نظام أمان الطريق — التتبع والتحذير المبكر</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ملخص الإحصائيات -->
+      <section id="stats-section" class="stats-section" aria-labelledby="stats-heading">
+        <div class="container">
+          <div class="section-header">
+            <h2 id="stats-heading" class="section-title">إحصائيات المخاطر المسجلة</h2>
+            <p class="section-subtitle">ملخص مباشر لحالة البلاغات وتوزيعها حسب درجة الخطورة والنوع.</p>
+          </div>
+
+          <div class="stats-grid" data-testid="stats-grid">
+            <article class="stat-card">
+              <span class="stat-label">إجمالي المخاطر</span>
+              <strong id="stat-total" class="stat-value tabular-nums">0</strong>
+              <span class="stat-meta">بلاغ مسجل محلياً</span>
+            </article>
+
+            <article class="stat-card">
+              <span class="stat-label">خطورة مرتفعة</span>
+              <strong id="stat-high" class="stat-value stat-value-danger tabular-nums">0</strong>
+              <span class="stat-meta">تتطلب حذراً فورياً</span>
+            </article>
+
+            <article class="stat-card">
+              <span class="stat-label">قيد المراجعة أو مؤكد</span>
+              <strong id="stat-active" class="stat-value stat-value-warning tabular-nums">0</strong>
+              <span class="stat-meta">مخاطر نشطة على الطرق</span>
+            </article>
+
+            <article class="stat-card">
+              <span class="stat-label">تمت معالجتها</span>
+              <strong id="stat-resolved" class="stat-value stat-value-success tabular-nums">0</strong>
+              <span class="stat-meta">طرق أُصلحت وتُحقق منها</span>
+            </article>
+          </div>
+
+          <div id="type-breakdown" class="type-breakdown" aria-label="توزيع المخاطر حسب النوع"></div>
+        </div>
+      </section>
+
+      <!-- قسم الصور الواقعية الميدانية غير المتشابهة -->
+      <section id="gallery-section" class="gallery-section" aria-labelledby="gallery-heading">
+        <div class="container">
+          <div class="section-header">
+            <h2 id="gallery-heading" class="section-title">مشاهد ميدانية لحالات السلامة المرورية</h2>
+            <p class="section-subtitle">صور واقعية متنوعة للطرق، حوادث المركبات، رجال المرور، ومخاطر الحفر الليلية.</p>
+          </div>
+
+          <div class="gallery-grid" data-testid="real-gallery-grid">
+            <article class="gallery-card">
+              <div class="gallery-image-wrap">
+                <img
+                  src="/src/assets/images/real_road_highway_1797021738684.jpg"
+                  alt="طريق سريع منظم بأقماع السلامة المرورية لتحذير السائقين من أعمال الطريق"
+                  class="gallery-image"
+                  referrerpolicy="no-referrer"
+                  onerror="this.classList.add('is-broken'); this.nextElementSibling.classList.remove('is-hidden');"
+                />
+                <div class="image-fallback is-hidden"><span>الطرق السريعة وأعمال الصيانة</span></div>
+              </div>
+              <div class="gallery-card-body">
+                <h3 class="gallery-card-title">الطرق السريعة وتحويلات المسار</h3>
+                <p class="gallery-card-text">توثيق العوائق وإغلاقات المسارات باستخدام الأقماع التحذيرية لتوجيه المركبات بأمان.</p>
+              </div>
+            </article>
+
+            <article class="gallery-card">
+              <div class="gallery-image-wrap">
+                <img
+                  src="/src/assets/images/real_car_accident_1797021739129.jpg"
+                  alt="مركبتان متوقفتان على جانب الطريق بعد حادث مروري مع مثلث التحذير العاكس"
+                  class="gallery-image"
+                  referrerpolicy="no-referrer"
+                  onerror="this.classList.add('is-broken'); this.nextElementSibling.classList.remove('is-hidden');"
+                />
+                <div class="image-fallback is-hidden"><span>حوادث المركبات وتنبيه القادمين</span></div>
+              </div>
+              <div class="gallery-card-body">
+                <h3 class="gallery-card-title">حوادث المركبات وتوقف السير</h3>
+                <p class="gallery-card-text">الإبلاغ الفوري عن حوادث المركبات المتوقفة ومثلثات التحذير يمنع التكدس والاصطدامات المتتابعة.</p>
+              </div>
+            </article>
+
+            <article class="gallery-card">
+              <div class="gallery-image-wrap">
+                <img
+                  src="/src/assets/images/real_traffic_officer_1797021739784.jpg"
+                  alt="رجل مرور يرتدي سترة عاكسة أثناء تنظيم حركة السير عند تقاطع مروري"
+                  class="gallery-image"
+                  referrerpolicy="no-referrer"
+                  onerror="this.classList.add('is-broken'); this.nextElementSibling.classList.remove('is-hidden');"
+                />
+                <div class="image-fallback is-hidden"><span>رجل المرور والتنظيم الميداني</span></div>
+              </div>
+              <div class="gallery-card-body">
+                <h3 class="gallery-card-title">رجال المرور والمراقبة الميدانية</h3>
+                <p class="gallery-card-text">متابعة وتأكيد البلاغات الميدانية من قِبل رجال المرور وتحديث حالة الطريق فور معالجة الخطر.</p>
+              </div>
+            </article>
+
+            <article class="gallery-card">
+              <div class="gallery-image-wrap">
+                <img
+                  src="/src/assets/images/real_night_road_hazard_1797021740438.jpg"
+                  alt="حفرة في الطريق خلال ساعات الغسق مع ضعف الإنارة وحاجز تحذيري"
+                  class="gallery-image"
+                  referrerpolicy="no-referrer"
+                  onerror="this.classList.add('is-broken'); this.nextElementSibling.classList.remove('is-hidden');"
+                />
+                <div class="image-fallback is-hidden"><span>الحفر وضعف الإضاءة الليلية</span></div>
+              </div>
+              <div class="gallery-card-body">
+                <h3 class="gallery-card-title">الحفر ومناطق ضعف الإضاءة</h3>
+                <p class="gallery-card-text">تحذير مبكر في المناطق ذات الإضاءة المنخفضة والحفر المفاجئة لحماية الإطارات ونظام التعليق.</p>
+              </div>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <!-- مساحة العمل التفاعلية: نموذج الإبلاغ + الخريطة الحقيقية -->
+      <section id="workspace-section" class="workspace-section">
+        <div class="container workspace-grid">
+          <section id="report-section" class="panel" aria-labelledby="report-heading">
+            <div class="panel-header">
+              <h2 id="report-heading" class="panel-title">الإبلاغ عن خطر في الطريق</h2>
+              <p class="panel-subtitle">أدخل تفاصيل الخطر وحدد موقعه بالإحداثيات أو بالنقر مباشرة على الخريطة الحقيقية.</p>
+            </div>
+
+            <form id="hazard-form" class="hazard-form" novalidate>
+              <div id="form-feedback" class="form-feedback is-hidden" role="status" aria-live="polite"></div>
+
+              <div class="form-row-2">
+                <div class="form-group">
+                  <label for="hazard-type" class="form-label">نوع الخطر <span class="required-mark">*</span></label>
+                  <select id="hazard-type" name="type" class="form-control" required>
+                    <option value="">اختر نوع الخطر</option>
+                    <option value="حفرة">حفرة</option>
+                    <option value="منعطف خطير">منعطف خطير</option>
+                    <option value="عائق">عائق</option>
+                    <option value="ضعف إضاءة">ضعف إضاءة</option>
+                    <option value="عبور حيوانات">عبور حيوانات</option>
+                  </select>
+                </div>
+
+                <div class="form-group">
+                  <label for="hazard-severity" class="form-label">مستوى الخطورة <span class="required-mark">*</span></label>
+                  <select id="hazard-severity" name="severity" class="form-control" required>
+                    <option value="منخفض">منخفض</option>
+                    <option value="متوسط" selected>متوسط</option>
+                    <option value="مرتفع">مرتفع</option>
+                  </select>
+                </div>
+              </div>
+
+              <div class="form-group">
+                <label for="hazard-area" class="form-label">اسم المنطقة أو الطريق <span class="required-mark">*</span></label>
+                <input
+                  type="text"
+                  id="hazard-area"
+                  name="area"
+                  class="form-control"
+                  placeholder="مثال: الخرطوم - شارع النيل"
+                  maxlength="80"
+                  required
+                />
+              </div>
+
+              <div class="form-group">
+                <label for="hazard-description" class="form-label">وصف الخطر <span class="required-mark">*</span></label>
+                <textarea
+                  id="hazard-description"
+                  name="description"
+                  class="form-control form-textarea"
+                  rows="3"
+                  placeholder="صف طبيعة الخطر، اتجاه المسار، وأي تفاصيل تساعد السائقين..."
+                  maxlength="240"
+                  required
+                ></textarea>
+              </div>
+
+              <div class="coordinates-box">
+                <div class="coordinates-header">
+                  <span class="form-label">إحداثيات الموقع <span class="required-mark">*</span></span>
+                  <button type="button" id="use-current-location-btn" class="btn btn-text">
+                    استخدام موقعي الحالي
+                  </button>
+                </div>
+
+                <div class="form-row-2">
+                  <div class="form-group">
+                    <label for="hazard-lat" class="form-sublabel">خط العرض (Latitude)</label>
+                    <input
+                      type="number"
+                      id="hazard-lat"
+                      name="lat"
+                      class="form-control font-mono tabular-nums"
+                      step="0.0001"
+                      min="-90"
+                      max="90"
+                      placeholder="15.5007"
+                      required
+                    />
+                  </div>
+                  <div class="form-group">
+                    <label for="hazard-lng" class="form-sublabel">خط الطول (Longitude)</label>
+                    <input
+                      type="number"
+                      id="hazard-lng"
+                      name="lng"
+                      class="form-control font-mono tabular-nums"
+                      step="0.0001"
+                      min="-180"
+                      max="180"
+                      placeholder="32.5599"
+                      required
+                    />
+                  </div>
+                </div>
+                <p class="field-hint">يمكنك النقر على أي شارع في الخريطة الحقيقية المجاورة لتعبئة الإحداثيات تلقائياً.</p>
+              </div>
+
+              <div class="form-actions">
+                <button type="submit" id="submit-hazard-btn" class="btn btn-primary">تسجيل الخطر</button>
+                <button type="reset" id="reset-form-btn" class="btn btn-secondary">مسح الحقول</button>
+              </div>
+            </form>
+          </section>
+
+          <section id="map-section" class="panel" aria-labelledby="map-heading">
+            <div class="panel-header">
+              <h2 id="map-heading" class="panel-title">خريطة السودان التفاعلية والتحذير المبكر</h2>
+              <p class="panel-subtitle">خريطة السودان الحقيقية (OpenStreetMap) لتحديد مواقع المخاطر أو اختبار نزول الإشعارات والإنذار.</p>
+            </div>
+
+            <div class="map-toolbar">
+              <div class="segmented-control" role="tablist" aria-label="وضع النقر على الخريطة">
+                <button
+                  type="button"
+                  id="mode-pick-hazard"
+                  class="segment-btn is-active"
+                  role="tab"
+                  aria-selected="true"
+                >
+                  تحديد موقع خطر
+                </button>
+                <button
+                  type="button"
+                  id="mode-simulate-driver"
+                  class="segment-btn"
+                  role="tab"
+                  aria-selected="false"
+                >
+                  معاينة موقعي (اختبار الإشعارات)
+                </button>
+              </div>
+
+              <div class="map-location-actions">
+                <button type="button" id="enable-gps-btn" class="btn btn-secondary btn-sm">
+                  السماح بتحديد موقعي (GPS)
+                </button>
+                <button type="button" id="simulate-ahead-toolbar-btn" class="btn btn-primary btn-sm">
+                  محاكاة إشعار سائق قبلك
+                </button>
+                <button
+                  type="button"
+                  id="audio-alert-toggle-btn"
+                  class="btn btn-secondary btn-sm"
+                  aria-pressed="true"
+                >
+                  التنبيه الصوتي: مفعّل
+                </button>
+                <button type="button" id="test-audio-btn" class="btn btn-text">
+                  تجربة الصوت
+                </button>
+                <label for="warning-radius-select" class="sr-only">نطاق التحذير المبكر</label>
+                <select id="warning-radius-select" class="form-control form-control-sm">
+                  <option value="500">نطاق التحذير: 500 متر</option>
+                  <option value="1000" selected>نطاق التحذير: 1 كم</option>
+                  <option value="2000">نطاق التحذير: 2 كم</option>
+                </select>
+              </div>
+            </div>
+
+            <div id="location-status-bar" class="location-status-bar" aria-live="polite">
+              <span id="location-status-text">اضغط على «السماح بتحديد موقعي» أو اختر وضع «معاينة موقعي» أو «محاكاة إشعار سائق قبلك».</span>
+            </div>
+
+            <div class="map-canvas-wrapper">
+              <div
+                id="road-map"
+                class="road-map-container"
+                data-testid="road-map"
+                aria-label="خريطة شوارع حقيقية لمواقع مخاطر الطرق"
+              ></div>
+            </div>
+
+            <div class="map-footer">
+              <div class="map-legend" aria-label="دليل ألوان الخريطة">
+                <span class="legend-item"><span class="legend-swatch swatch-high"></span>مرتفع</span>
+                <span class="legend-item"><span class="legend-swatch swatch-medium"></span>متوسط</span>
+                <span class="legend-item"><span class="legend-swatch swatch-low"></span>منخفض</span>
+                <span class="legend-item"><span class="legend-swatch swatch-resolved"></span>تمت معالجته</span>
+                <span class="legend-item"><span class="legend-swatch swatch-user"></span>موقعك الحالي</span>
+              </div>
+              <button type="button" id="reset-map-view-btn" class="btn btn-text">إعادة ضبط العرض</button>
+            </div>
+
+            <div id="map-selected-info" class="map-selected-info" aria-live="polite">
+              انقر على أي علامة في الخريطة لعرض تفاصيل الخطر، أو انقر في أي شارع لتحديد الإحداثيات.
+            </div>
+          </section>
+        </div>
+      </section>
+
+      <!-- سجل المخاطر -->
+      <section id="hazards-section" class="hazards-section" aria-labelledby="hazards-heading">
+        <div class="container">
+          <div class="hazards-header-row">
+            <div>
+              <h2 id="hazards-heading" class="section-title">سجل مخاطر الطرق</h2>
+              <p class="section-subtitle">تصفح البلاغات المسجلة، قم بتصفيتها، أو حدّث حالة المعالجة لكل خطر.</p>
+            </div>
+
+            <button type="button" id="restore-demo-btn" class="btn btn-secondary btn-sm">
+              استعادة البيانات التجريبية
+            </button>
+          </div>
+
+          <div class="filters-bar">
+            <div class="search-box">
+              <label for="search-hazards" class="sr-only">بحث في المخاطر</label>
+              <input
+                type="search"
+                id="search-hazards"
+                class="form-control"
+                placeholder="ابحث باسم المنطقة أو وصف الخطر أو النوع..."
+              />
+            </div>
+
+            <div class="segmented-control" role="tablist" aria-label="تصفية حسب مستوى الخطورة">
+              <button type="button" class="segment-btn is-active" data-severity-filter="الكل" aria-selected="true">الكل</button>
+              <button type="button" class="segment-btn" data-severity-filter="مرتفع" aria-selected="false">مرتفع</button>
+              <button type="button" class="segment-btn" data-severity-filter="متوسط" aria-selected="false">متوسط</button>
+              <button type="button" class="segment-btn" data-severity-filter="منخفض" aria-selected="false">منخفض</button>
+            </div>
+
+            <div class="status-filter-wrap">
+              <label for="status-filter" class="sr-only">تصفية حسب الحالة</label>
+              <select id="status-filter" class="form-control">
+                <option value="الكل">كل الحالات</option>
+                <option value="قيد المراجعة">قيد المراجعة</option>
+                <option value="مؤكد">مؤكد</option>
+                <option value="تمت معالجته">تمت معالجته</option>
+              </select>
+            </div>
+          </div>
+
+          <div id="hazards-list" class="hazards-list" data-testid="hazards-list"></div>
+
+          <div id="hazards-empty-state" class="empty-state is-hidden">
+            <h3>لا توجد مخاطر مطابقة لخيارات البحث الحالية</h3>
+            <p>جرّب تعديل معايير التصفية أو سجّل خطراً جديداً من النموذج أعلاه.</p>
+            <button type="button" id="clear-filters-btn" class="btn btn-secondary">عرض جميع المخاطر</button>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <div class="container footer-inner">
+        <div class="footer-brand-wrap">
+          <span class="footer-emblem" aria-hidden="true">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
+              <path d="M12 8v4"></path>
+              <path d="M12 16h.01"></path>
+            </svg>
+          </span>
+          <p class="footer-brand">Road Safety — أمان الطريق · السودان</p>
+        </div>
+        <p class="footer-slogan">سلامتك أولاً — معاً نحو طرق أكثر أماناً في السودان</p>
+      </div>
+    </footer>
+  </div>
+
+  <!-- مكتبة الخريطة الحقيقية Leaflet JS -->
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+  <script type="module" src="/js/app.js"></script>
+</body>
+</html>
