@@ -1,0 +1,44 @@
+
+name: PHP Advanced Code Analysis
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  php-analysis:
+    name: PHP Security and Quality Tests
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Download Project
+        uses: actions/checkout@v4
+
+      - name: Setup PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.2'
+          tools: phpstan, phpcs
+
+      - name: Check PHP Syntax
+        run: |
+          find . -type f -name "*.php" -not -path "./.git/*" -print0 | xargs -0 -r -n1 php -l
+
+      - name: Analyze PHP Code
+        run: |
+          phpstan analyse . --level=0 --no-progress
+
+      - name: Check PHP Code Quality
+        run: |
+          phpcs --standard=PSR12 --extensions=php .
+
+      - name: Security Analysis
+        run: |
+              - name: Security Analysis
+        run: |
+          python3 -m pip install semgrep
+          semgrep scan --config p/php --include "*.php" .
+        python3 -m pip install semgrep
+          semgrep scan --config p/php --include "*.php" .
+
