@@ -1,5 +1,5 @@
 
-name: PHP Advanced Code Analysis
+name: PHP Deep Analyzer
 
 on:
   push:
@@ -7,38 +7,63 @@ on:
   workflow_dispatch:
 
 jobs:
-  php-analysis:
-    name: PHP Security and Quality Tests
+  php-check:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Download Project
+      - name: Checkout
         uses: actions/checkout@v4
 
       - name: Setup PHP
         uses: shivammathur/setup-php@v2
         with:
           php-version: '8.2'
-          tools: phpstan, phpcs
+          tools: composer
 
-      - name: Check PHP Syntax
+      - name: Find PHP Files
+        id: files
+        shell: bash
         run: |
-          find . -type f -name "*.php" -not -path "./.git/*" -print0 | xargs -0 -r -n1 php -l
+          find . -type f -name "*.php" \
+            -not -path "./.git/*" \
+            -not -path "./vendor/*" > php-files.txt
 
-      - name: Analyze PHP Code
-        run: |
-          phpstan analyse . --level=0 --no-progress
+          if [ ! -s php-files.txt ]; then
+            echo "No PHP files found!"
+            exit 1
+          fi
 
-      - name: Check PHP Code Quality
-        run: |
-          phpcs --standard=PSR12 --extensions=php .
+          cat php-files.txt
+          echo "Found $(wc -l < php-files.txt) PHP files."
 
-      - name: Security Analysis
+      - name: PHP Syntax Check
         run: |
-              - name: Security Analysis
+          while IFS= read -r file; do
+            echo "Checking: $file"
+            php -l "$file" || exit 1
+          done < php-files.txt
+
+      - name: Install PHPStan
+        run: |
+          composer require --dev phpstan/phpstan --no-interaction
+
+      - name: PHPStan Analysis
+        run: |
+          mapfile -t files < php-files.txt
+          vendor/bin/phpstan analyse \
+            --level=8 \
+            --no-progress \
+            --error-format=table \
+            "${files[@]}"
+
+      - name: Install Semgrep
         run: |
           python3 -m pip install semgrep
-          semgrep scan --config p/php --include "*.php" .
-        python3 -m pip install semgrep
-          semgrep scan --config p/php --include "*.php" .
 
+      - name: Security Scan
+        run: |
+          semgrep scan \
+            --config p/php \
+            --include '*.php' \
+            --error \
+            .
