@@ -1,0 +1,59 @@
+
+name: Frontend Code Analyzer
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  analyze:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Get Project Files
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Install Checking Tools
+        run: |
+          npm install --no-save --no-package-lock htmlhint eslint@8.57.1 eslint-plugin-html stylelint@16 stylelint-config-standard@36 postcss-html
+
+      - name: Check HTML
+        run: npx htmlhint "**/*.html"
+
+      - name: Prepare CSS Checker
+        run: |
+          cat > .stylelintrc.json <<'EOF'
+          {
+            "extends": "stylelint-config-standard",
+            "overrides": [
+              {
+                "files": ["**/*.html"],
+                "customSyntax": "postcss-html"
+              }
+            ]
+          }
+          EOF
+
+      - name: Check CSS
+        run: npx stylelint "**/*.{css,html}" --allow-empty-input
+
+      - name: Check JavaScript
+        run: |
+          npx eslint --no-eslintrc \
+            --env browser,es2021 \
+            --parser-options '{"ecmaVersion":2021}' \
+            --plugin html \
+            --resolve-plugins-relative-to ./node_modules \
+            --no-error-on-unmatched-pattern \
+            --rule 'no-undef:error' \
+            --rule 'eqeqeq:error' \
+            --rule 'no-unused-vars:warn' \
+            "**/.js""**/*.html"
+            --rule 'no-unused-vars:warn' \
+            "**/*.js" "**/*.html"
