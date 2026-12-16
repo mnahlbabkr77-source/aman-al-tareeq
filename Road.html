@@ -1,0 +1,106 @@
+
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Aman Al-Tareeq</title>
+
+    <style>
+        body {
+            font-family: Arial;
+            background: #f2f2f2;
+        }
+
+        .alert {
+            color: red;
+            padding: 15px;
+        }
+
+        .hidden {
+            display: none;
+        }
+    </style>
+</head>
+
+<body>
+
+<h1>Aman Al-Tareeq - Road Safety</h1>
+
+<div id="welcome"></div>
+
+<input id="driver" placeholder="Driver Name">
+
+<input id="location" placeholder="Your Location">
+
+<select id="road">
+    <option value="khartoum">Khartoum</option>
+    <option value="omdurman">Omdurman</option>
+    <option value="bahri">Bahri</option>
+</select>
+
+<button onclick="checkRoad()">Check Road</button>
+
+<div id="result"></div>
+
+<input id="report" placeholder="Report an accident">
+
+<button onclick="sendReport()">Send Report</button>
+
+<script>
+
+var driver = document.getElementById("driver").value;
+
+function checkRoad() {
+
+    var road = document.getElementById("road").value;
+
+    var location = document.getElementById("location").value;
+
+    var accidents = {
+        khartoum: false,
+        omdurman: true,
+        bahri: false
+    };
+
+    if (accidents[road] = true) {
+
+        document.getElementById("result").innerHTML =
+            "WARNING! Accident ahead " + driver;
+
+    } else {
+
+        document.getElementById("result").innerHTML =
+            "Road is Safe";
+    }
+
+    if (location == "") {
+        alert("Location is required");
+    }
+}
+
+function sendReport() {
+
+    var report = document.getElementById("report").value;
+
+    document.getElementById("result").innerHTML =
+        "<h3>New Report</h3>" + report;
+
+    console.log(password);
+}
+
+function calculateDistance(distance, speed) {
+
+    var time = distance / speed;
+
+    return time;
+}
+
+function changeRoute() {
+
+    document.getElementById("result").innerHTML =
+        "Alternative Route: " + alternativeRoute;
+}
+
+</script>
+
+</body>
+</html>
