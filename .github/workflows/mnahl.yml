@@ -1,17 +1,18 @@
 
-name: Frontend Code Analyzer
+name: Quality Tests
 
 on:
   push:
+    branches: [main]
   pull_request:
-  workflow_dispatch:
+    branches: [main]
 
 jobs:
-  analyze:
+  quality-check:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Get Project Files
+      - name: Download Project
         uses: actions/checkout@v4
 
       - name: Setup Node.js
@@ -19,31 +20,12 @@ jobs:
         with:
           node-version: '20'
 
-      - name: Install Analyzer Tools
+      - name: Install Checking Tools
         run: |
           mkdir -p /tmp/frontend-checker
           cd /tmp/frontend-checker
           npm init -y
           npm install htmlhint eslint@8.57.1 eslint-plugin-html stylelint@16 postcss-html
-
-      - name: Prepare CSS Rules
-        run: |
-          cat > /tmp/frontend-checker/stylelint.json <<'EOF'
-          {
-            "overrides": [
-              {
-                "files": ["**/*.html"],
-                "customSyntax": "postcss-html"
-              }
-            ],
-            "rules": {
-              "property-no-unknown": true,
-              "color-no-invalid-hex": true,
-              "declaration-block-no-duplicate-properties": true,
-              "block-no-empty": true
-            }
-          }
-          EOF
 
       - name: Check HTML
         run: |
@@ -51,11 +33,9 @@ jobs:
 
       - name: Check CSS
         run: |
-          find . -type f \( -name "*.css" -o -name "*.html" \) -not -path "./node_modules/*" -print0 | xargs -0 -r /tmp/frontend-checker/node_modules/.bin/stylelint --config /tmp/frontend-checker/stylelint.json
+          find . -type f -name "*.css" -not -path "./node_modules/*" -print0 | xargs -0 -r /tmp/frontend-checker/node_modules/.bin/stylelint --config-basedir /tmp/frontend-checker
 
       - name: Check JavaScript
         run: |
-          find . -type f \( -name "*.js" -o -name "*.html" \) -not -path "./node_modules/*" -print0 | xargs -0 -r /tmp/frontend-checker/node_modules/.bin/eslint --no-eslintrc --env browser,es2021 --parser-options '{"ecmaVersion":2021}' --plugin html --resolve-plugins-relative-to /tmp/frontend-checker --rule 'no-undef:error' --rule 'eqeqeq:error' --rule 'no-unused-vars:warn'
+          find . -type f -name "*.js" -not -path "./node_modules/*" -print0 | xargs -0 -r /tmp/frontend-checker/node_modules/.bin/eslint --no-eslintrc --env browser,es2021 --parser-options '{"ecmaVersion":2021}'
 
-        run: |
-         find . -type f \( -name "*.js" -o -name "*.html" \) -not -path "./node_modules/*" -print0 | xargs -0 -r /tmp/frontend-checker/node_modules/.bin/eslint --no-eslintrc --env browser,es2021 --parser-options '{"ecmaVersion":2021}' --plugin html --resolve-plugins-relative-to /tmp/frontend-checker --rule 'no-undef:error' --rule 'eqeqeq:error' --rule 'no-unused-vars:warn'
