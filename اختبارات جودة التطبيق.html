@@ -1,0 +1,229 @@
+
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>اختبارات جودة التطبيق - أمان الطريق</title>
+
+<style>
+* {
+    box-sizing: border-box;
+}
+
+body {
+    font-family: Arial, sans-serif;
+    background: #f4f4f4;
+    margin: 0;
+    padding: 25px 15px;
+}
+
+.container {
+    max-width: 650px;
+    margin: auto;
+    background: white;
+    padding: 25px;
+    border-radius: 12px;
+    box-shadow: 0 3px 12px #00000015;
+}
+
+h1 {
+    text-align: center;
+    color: #222;
+    font-size: 25px;
+}
+
+.project-name {
+    text-align: center;
+    color: #c62828;
+    font-size: 23px;
+    font-weight: bold;
+    margin-bottom: 25px;
+}
+
+label {
+    display: block;
+    margin: 17px 0 8px;
+    font-weight: bold;
+}
+
+input {
+    width: 100%;
+    padding: 12px;
+    border: 1px solid #ccc;
+    border-radius: 7px;
+    font-size: 15px;
+}
+
+input:focus {
+    outline: none;
+    border-color: #c62828;
+}
+
+.message {
+    font-size: 14px;
+    margin-top: 7px;
+    min-height: 18px;
+}
+
+.error {
+    color: #c62828;
+}
+
+.valid {
+    color: #218838;
+}
+
+button {
+    width: 100%;
+    margin-top: 25px;
+    padding: 13px;
+    background: #c62828;
+    color: white;
+    border: none;
+    border-radius: 7px;
+    font-size: 16px;
+    cursor: pointer;
+}
+
+button:hover {
+    background: #a51f1f;
+}
+
+.results {
+    margin-top: 25px;
+    padding: 18px;
+    background: #fafafa;
+    border: 1px solid #ddd;
+    border-radius: 8px;
+}
+
+.results h2 {
+    font-size: 19px;
+    margin-top: 0;
+}
+
+.result-item {
+    padding: 10px;
+    border-bottom: 1px solid #eee;
+    line-height: 1.7;
+}
+</style>
+</head>
+
+<body>
+
+<div class="container">
+
+    <h1>اختبارات جودة التطبيق</h1>
+
+    <div class="project-name">مشروع أمان الطريق</div>
+
+    <label for="username">اسم المستخدم</label>
+    <input type="text" id="username" placeholder="أدخل الاسم">
+
+    <div id="nameMessage" class="message"></div>
+
+    <label for="email">البريد الإلكتروني</label>
+    <input type="text" id="email" placeholder="example@gmail.com">
+
+    <div id="emailMessage" class="message"></div>
+
+    <label for="password">كلمة المرور</label>
+    <input type="password" id="password" placeholder="أدخل كلمة المرور">
+
+    <div id="passwordMessage" class="message"></div>
+
+    <button onclick="checkData()">فحص البيانات</button>
+
+    <div class="results">
+        <h2>نتائج فحص البيانات</h2>
+        <div id="resultsList">
+            أدخلي البيانات واضغطي على زر فحص البيانات.
+        </div>
+    </div>
+
+</div>
+
+<script>
+function checkData() {
+
+    const username = document.getElementById("username").value.trim();
+    const email = document.getElementById("email").value.trim();
+    const password = document.getElementById("password").value;
+
+    const nameMessage = document.getElementById("nameMessage");
+    const emailMessage = document.getElementById("emailMessage");
+    const passwordMessage = document.getElementById("passwordMessage");
+    const resultsList = document.getElementById("resultsList");
+
+    let messages = [];
+
+    // فحص اسم المستخدم
+    const namePattern = /^[a-zA-Z\u0600-\u06FF ]{2,30}$/;
+
+    if (username === "") {
+        nameMessage.textContent = "عذراً، يرجى إدخال اسم المستخدم.";
+        nameMessage.className = "message error";
+        messages.push("الاسم: يرجى إدخال اسم المستخدم.");
+    } else if (!namePattern.test(username)) {
+        nameMessage.textContent = "عذراً، يرجى كتابة أحرف عربية أو إنجليزية فقط.";
+        nameMessage.className = "message error";
+        messages.push("الاسم: يرجى كتابة أحرف عربية أو إنجليزية فقط.");
+    } else {
+        nameMessage.textContent = "الاسم مقبول.";
+        nameMessage.className = "message valid";
+        messages.push("الاسم: تم قبول الاسم.");
+    }
+
+    // فحص البريد الإلكتروني
+    const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+    if (email === "") {
+        emailMessage.textContent = "يرجى إدخال البريد الإلكتروني.";
+        emailMessage.className = "message error";
+        messages.push("البريد الإلكتروني: الحقل فارغ.");
+    } else if (!emailPattern.test(email)) {
+        emailMessage.textContent = "عذراً، البريد الإلكتروني غير صحيح.";
+        emailMessage.className = "message error";
+        messages.push("البريد الإلكتروني: الصيغة غير صحيحة.");
+    } else {
+        emailMessage.textContent = "صيغة البريد الإلكتروني صحيحة.";
+        emailMessage.className = "message valid";
+        messages.push("البريد الإلكتروني: الصيغة مقبولة.");
+    }
+
+    // فحص قوة كلمة المرور
+    const passwordPattern =
+        /^(?=.*[A-Z])(?=.*[a-z])(?=.*\d)(?=.*[@#$!%&*])[A-Za-z\d@#$!%&*]{8,}$/;
+
+    if (password === "") {
+        passwordMessage.textContent = "يرجى إدخال كلمة المرور.";
+        passwordMessage.className = "message error";
+        messages.push("كلمة المرور: الحقل فارغ.");
+    } else if (!passwordPattern.test(password)) {
+        passwordMessage.textContent =
+            "عذراً، كلمة المرور ضعيفة. استخدم 8 أحرف على الأقل، وحرفاً كبيراً وصغيراً ورقماً ورمزاً خاصاً.";
+        passwordMessage.className = "message error";
+        messages.push("كلمة المرور: لا تستوفي شروط القوة المطلوبة.");
+    } else {
+        passwordMessage.textContent = "كلمة المرور تستوفي شروط القوة.";
+        passwordMessage.className = "message valid";
+        messages.push("كلمة المرور: تستوفي شروط القوة.");
+    }
+
+    // عرض النتائج تحت الحقول
+    resultsList.replaceChildren();
+
+    messages.forEach(function(message) {
+        const item = document.createElement("div");
+        item.className = "result-item";
+        item.textContent = message;
+        resultsList.appendChild(item);
+    });
+}
+</script>
+
+</body>
+</html>
+
